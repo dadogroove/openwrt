@@ -168,7 +168,7 @@ static void otto_fdb_nexthop_release(struct otto_dsa_priv *priv,
 		return;
 
 	/* The switch may have dropped the entry, and the row is not ours then */
-	if (otto_l2_find(priv, h->seed, &e) == nh->l2_id && e.next_hop) {
+	if (otto_l2_holds(priv, nh->l2_id, h->seed, &e) && e.next_hop) {
 		/* The bridge put this address here as well, so the entry
 		 * stays; it just stops being a next hop.
 		 */
@@ -262,15 +262,30 @@ int otto_fdb_nexthop_add(struct otto_dsa_priv *priv, struct otto_l3_nexthop *nh)
 	return 0;
 }
 
+/* Whether the row of @nh still holds the entry it took, as a next hop */
+static bool otto_fdb_nexthop_entry(struct otto_dsa_priv *priv, struct otto_l3_nexthop *nh,
+				   struct otto_l2_entry *e)
+{
+	return otto_fdb_nexthop_hold(priv, nh) &&
+	       otto_l2_holds(priv, nh->l2_id, nh->l2_seed, e) && e->next_hop;
+}
+
+bool otto_fdb_nexthop_present(struct otto_dsa_priv *priv, struct otto_l3_nexthop *nh)
+{
+	struct otto_l2_entry e = {};
+
+	guard(mutex)(&priv->reg_mutex);
+
+	return otto_fdb_nexthop_entry(priv, nh, &e);
+}
+
 bool otto_fdb_nexthop_current(struct otto_dsa_priv *priv, struct otto_l3_nexthop *nh)
 {
 	struct otto_l2_entry e = {};
 
 	guard(mutex)(&priv->reg_mutex);
 
-	return otto_fdb_nexthop_hold(priv, nh) &&
-	       otto_l2_find(priv, nh->l2_seed, &e) == nh->l2_id &&
-	       e.next_hop && e.port == nh->port;
+	return otto_fdb_nexthop_entry(priv, nh, &e) && e.port == nh->port;
 }
 
 void otto_fdb_nexthop_del(struct otto_dsa_priv *priv, struct otto_l3_nexthop *nh)
@@ -448,31 +463,31 @@ static int otto_fdb_mc_group_alloc(struct otto_dsa_priv *priv, int port)
 
 	set_bit(mc_group, priv->mc_group_bm);
 	portmask = BIT_ULL(port);
-	priv->r->write_mcast_pmask(mc_group, portmask);
+	priv->r->l2_write_mcast_pmask(mc_group, portmask);
 
 	return mc_group;
 }
 
 static u64 otto_fdb_mc_group_add_port(struct otto_dsa_priv *priv, int mc_group, int port)
 {
-	u64 portmask = priv->r->read_mcast_pmask(mc_group);
+	u64 portmask = priv->r->l2_read_mcast_pmask(mc_group);
 
 	pr_debug("%s: %d\n", __func__, port);
 
 	portmask |= BIT_ULL(port);
-	priv->r->write_mcast_pmask(mc_group, portmask);
+	priv->r->l2_write_mcast_pmask(mc_group, portmask);
 
 	return portmask;
 }
 
 static u64 otto_fdb_mc_group_del_port(struct otto_dsa_priv *priv, int mc_group, int port)
 {
-	u64 portmask = priv->r->read_mcast_pmask(mc_group);
+	u64 portmask = priv->r->l2_read_mcast_pmask(mc_group);
 
 	pr_debug("%s: %d\n", __func__, port);
 
 	portmask &= ~BIT_ULL(port);
-	priv->r->write_mcast_pmask(mc_group, portmask);
+	priv->r->l2_write_mcast_pmask(mc_group, portmask);
 	if (!portmask)
 		clear_bit(mc_group, priv->mc_group_bm);
 
@@ -651,7 +666,7 @@ static void otto_fdb_dump_entry(struct seq_file *m, struct otto_dsa_priv *priv,
 				   e->mc_gip, e->mc_sip, e->vid, e->rvid);
 		}
 
-		portmask = priv->r->read_mcast_pmask(e->mc_portmask_index);
+		portmask = priv->r->l2_read_mcast_pmask(e->mc_portmask_index);
 		seq_printf(m, "  index %u ports", e->mc_portmask_index);
 		for (int i = 0; i < 64; i++) {
 			if (portmask & BIT_ULL(i))
