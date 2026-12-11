@@ -38,15 +38,9 @@
 			#address-cells = <1>;
 			#size-cells = <1>;
 
-			eeprom_factory: eeprom@0 {
+			eeprom_factory_0: eeprom@0 {
 				#size-cells = <1>;
 				reg = <0x0 0x1000>;
-			};
-
-			macaddr_factory_4: macaddr@4 {
-				compatible = "mac-base";
-				reg = <0x4 0x6>;
-				#nvmem-cell-cells = <1>;
 			};
 
 			macaddr_factory_24: macaddr@24 {

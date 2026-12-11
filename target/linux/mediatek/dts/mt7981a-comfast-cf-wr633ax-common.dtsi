@@ -9,6 +9,7 @@
 / {
 	aliases {
 		serial0 = &uart0;
+        label-mac-device = &gmac1;
 		led-boot = &led_blue;
 		led-failsafe = &led_blue;
 		led-running = &led_green;
@@ -70,13 +71,15 @@
 };
 
 &eth {
+    pinctrl-names = "default";
+	pinctrl-0 = <&mdio_pins>;
 	status = "okay";
 
 	gmac0: mac@0 {
 		compatible = "mediatek,eth-mac";
 		reg = <0>;
 		phy-mode = "2500base-x";
-		nvmem-cells = <&macaddr_factory_e000 0>;
+		nvmem-cells = <&macaddr_factory_8000>;
 		nvmem-cell-names = "mac-address";
 
 		fixed-link {
@@ -91,7 +94,7 @@
 		reg = <1>;
 		phy-mode = "gmii";
 		phy-handle = <&int_gbe_phy>;
-		nvmem-cells = <&macaddr_factory_e000 1>;
+		nvmem-cells = <&macaddr_factory_e000>;
 		nvmem-cell-names = "mac-address";
 	};
 };
@@ -212,11 +215,15 @@
 						reg = <0x0 0x1000>;
 					};
 
-					macaddr_factory_e000: macaddr@e000 {
+                    macaddr_factory_8000: macaddr@8000 {
+                        compatible = "mac-base";
+                        reg = <0x8000 0x6>;
+					};
+
+                    macaddr_factory_e000: macaddr@e000 {
 						compatible = "mac-base";
 						reg = <0xe000 0x6>;
-						#nvmem-cell-cells = <1>;
-					};
+                    };
 				};
 			};
 
