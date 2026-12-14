@@ -147,13 +147,15 @@ static int otto_dsa_83xx_setup(struct dsa_switch *ds)
 	priv->ports[priv->r->cpu_port].enable = true;
 
 	/* Configure ports so they are disabled by default, but once enabled
-	 * they will work in isolated mode (only traffic between port and CPU).
+	 * they will work in isolated mode (only traffic between port and CPU)
+	 * and without address learning.
 	 */
 	for (int i = 0; i < priv->r->cpu_port; i++) {
 		if (priv->ports[i].phy || priv->ports[i].has_pcs) {
 			priv->ports[i].pm = BIT_ULL(priv->r->cpu_port);
 			priv->r->traffic_set(priv, i, BIT_ULL(i));
 			otto_l2_port_sync_uc_lm(priv, i);
+			otto_dsa_port_set_salrn(priv, i, false);
 		}
 	}
 	priv->r->traffic_set(priv, priv->r->cpu_port, BIT_ULL(priv->r->cpu_port));
@@ -212,13 +214,15 @@ static int otto_dsa_93xx_setup(struct dsa_switch *ds)
 	priv->ports[priv->r->cpu_port].enable = true;
 
 	/* Configure ports so they are disabled by default, but once enabled
-	 * they will work in isolated mode (only traffic between port and CPU).
+	 * they will work in isolated mode (only traffic between port and CPU)
+	 * and without address learning.
 	 */
 	for (int i = 0; i < priv->r->cpu_port; i++) {
 		if (priv->ports[i].phy || priv->ports[i].has_pcs) {
 			priv->ports[i].pm = BIT_ULL(priv->r->cpu_port);
 			priv->r->traffic_set(priv, i, BIT_ULL(i));
 			otto_l2_port_sync_uc_lm(priv, i);
+			otto_dsa_port_set_salrn(priv, i, false);
 		}
 	}
 	priv->r->traffic_set(priv, priv->r->cpu_port, BIT_ULL(priv->r->cpu_port));
@@ -371,6 +375,7 @@ static int otto_dsa_port_bridge_join(struct dsa_switch *ds, int port, struct dsa
 	}
 
 	priv->ports[port].bridged = true;
+	otto_fdb_port_nexthops_unpin(priv, port);
 	otto_vlan_port_untagged_set(priv, port);
 
 	otto_dsa_update_port_member(priv, port, bridge.dev, true);
@@ -404,6 +409,7 @@ static void otto_dsa_port_bridge_leave(struct dsa_switch *ds, int port, struct d
 	}
 
 	priv->ports[port].bridged = false;
+	otto_l3_port_changed(priv, port);
 	otto_vlan_port_untagged_set(priv, port);
 
 	if (priv->r->set_static_move_action)
@@ -459,11 +465,11 @@ static int otto_dsa_port_pre_bridge_flags(struct dsa_switch *ds, int port,
 
 	pr_debug("%s: %d %lX\n", __func__, port, flags.val);
 
-	if (priv->r->enable_flood)
+	if (priv->r->l2_enable_flood)
 		features |= BR_FLOOD;
-	if (priv->r->enable_mcast_flood)
+	if (priv->r->l2_enable_mcast_flood)
 		features |= BR_MCAST_FLOOD;
-	if (priv->r->enable_bcast_flood)
+	if (priv->r->l2_enable_bcast_flood)
 		features |= BR_BCAST_FLOOD;
 	if (flags.mask & ~(features))
 		return -EINVAL;
@@ -515,8 +521,8 @@ static int otto_dsa_port_bridge_flags(struct dsa_switch *ds, int port,
 		otto_dsa_port_set_salrn(priv, port, !!(cached_flags & BR_LEARNING));
 	}
 
-	if (priv->r->enable_flood)
-		priv->r->enable_flood(priv, port, !!(cached_flags & BR_FLOOD));
+	if (priv->r->l2_enable_flood)
+		priv->r->l2_enable_flood(priv, port, !!(cached_flags & BR_FLOOD));
 
 	/* Trap frames with an unknown source address on a locked port to the
 	 * CPU, so that an authenticator can inspect them and add an FDB entry.
@@ -526,11 +532,11 @@ static int otto_dsa_port_bridge_flags(struct dsa_switch *ds, int port,
 
 	priv->r->l2_enable_learning(priv, port, !!(cached_flags & BR_LEARNING));
 
-	if (priv->r->enable_mcast_flood)
-		priv->r->enable_mcast_flood(priv, port, !!(cached_flags & BR_MCAST_FLOOD));
+	if (priv->r->l2_enable_mcast_flood)
+		priv->r->l2_enable_mcast_flood(priv, port, !!(cached_flags & BR_MCAST_FLOOD));
 
-	if (priv->r->enable_bcast_flood)
-		priv->r->enable_bcast_flood(priv, port, !!(cached_flags & BR_BCAST_FLOOD));
+	if (priv->r->l2_enable_bcast_flood)
+		priv->r->l2_enable_bcast_flood(priv, port, !!(cached_flags & BR_BCAST_FLOOD));
 
 	if (flags.mask & BR_ISOLATED) {
 		struct net_device *bridge_dev = dsa_port_bridge_dev_get(dp);
