@@ -32,9 +32,8 @@ define Package/firmware-default
   URL:=https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git
   TITLE:=$(1)
   DEPENDS:=$(2)
-  LICENSE_FILES:=$(3)
-  LICENSE:=$(4)
-  $(if $(5),PKGFLAGS:=$(5))
+  LICENSE_CMD:=$(SCRIPT_DIR)/whence-licenses.sh $(if $(CONFIG_BUILDBOT),,--strict) $(PKG_BUILD_DIR)
+  $(if $(3),PKGFLAGS:=$(3))
 endef
 
 # amd64-microcode early load image. No directory entries, so the initramfs
