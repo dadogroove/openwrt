@@ -14,26 +14,17 @@
 #include "otto_dsa.h"
 #include "otto_stats.h"
 #include "otto_vlan.h"
+#include "otto_rma.h"
 #include "otto_stp.h"
 
 #define RTL839X_PORT_ISO_CTRL(port)		(0x1400 + ((port) << 3))
 
-#define RTL839X_RMA_BPDU_FLD_PMSK		(0x125C)
-
-#define RTL839X_SPCL_TRAP_EAPOL_CTRL		(0x105C)
-#define RTL839X_SPCL_TRAP_SWITCH_MAC_CTRL	(0x1068)
 #define RTL839X_VLAN_PORT_AFT			(0x2600)
 
 #define RTL839X_IMR_GLB				(0x0064)
 #define RTL839X_IMR_PORT_LINK_STS_CHG		(0x0068)
 #define RTL839X_ISR_GLB_SRC			(0x009c)
 #define RTL839X_ISR_PORT_LINK_STS_CHG		(0x00a0)
-
-#define RTL839X_RMA_BPDU_CTRL			(0x122C)
-
-#define RTL839X_RMA_PTP_CTRL			(0x123C)
-
-#define RTL839X_RMA_LLDP_CTRL			(0x124C)
 
 static u64 rtl839x_read_debug_matrix(struct otto_dsa_priv *priv, int port)
 {
@@ -92,49 +83,12 @@ static void rtl839x_traffic_disable(struct otto_dsa_priv *priv, int source, int 
 	regmap_write_bits(priv->map, reg + 4, lower_32_bits(mask), 0);
 }
 
-static void rtl839x_set_receive_management_action(struct otto_dsa_priv *priv,
-						int port, rma_ctrl_t type,
-						action_type_t action)
-{
-	switch (type) {
-	case BPDU:
-		regmap_write_bits(priv->map, RTL839X_RMA_BPDU_CTRL + ((port >> 4) << 2),
-				  GENMASK(1, 0) << ((port & 0xf) << 1),
-				  (u32)(action & 0x3) << ((port & 0xf) << 1));
-		break;
-	case PTP:
-		regmap_write_bits(priv->map, RTL839X_RMA_PTP_CTRL + ((port >> 4) << 2),
-				  GENMASK(1, 0) << ((port & 0xf) << 1),
-				  (u32)(action & 0x3) << ((port & 0xf) << 1));
-		break;
-	case LLDP:
-		regmap_write_bits(priv->map, RTL839X_RMA_LLDP_CTRL + ((port >> 4) << 2),
-				  GENMASK(1, 0) << ((port & 0xf) << 1),
-				  (u32)(action & 0x3) << ((port & 0xf) << 1));
-		break;
-	default:
-		break;
-	}
-}
-
 const struct otto_dsa_cfg otto_dsa_839x_cfg = {
 	.switch_ops = &rtldsa_83xx_switch_ops,
-	.l2_bucket_size = 4,
-	.num_lag_ids = 16,
 	.cpu_port = RTL839X_CPU_PORT,
-	.l2_uc_tbl = RTL8390_TBL_L2_UC,
-	.l2_cam_tbl = RTL8390_TBL_L2_CAM_UC,
 	.traffic_enable = rtl839x_traffic_enable,
 	.traffic_disable = rtl839x_traffic_disable,
 	.traffic_set = rtl839x_traffic_set,
-	.l2_ctrl_1 = RTL839X_L2_CTRL_1,
-	.self_mac_trap_ctrl = RTL839X_SPCL_TRAP_SWITCH_MAC_CTRL,
-	.l2_port_aging_out = RTL839X_L2_PORT_AGING_OUT,
-	.l2_port_action_bits = 2,
-	.l2_port_new_sa_fwd = RTL839X_L2_PORT_NEW_SA_FWD,
-	.l2_port_mv_act = RTL839X_L2_PORT_MV_ACT,
-	.l2_port_static_mv_act = RTL839X_L2_PORT_STATIC_MV_ACT,
-	.set_ageing_time = otto_l2_839x_set_ageing_time,
 	.isr_glb_src = RTL839X_ISR_GLB_SRC,
 	.isr_port_link_sts_chg = RTL839X_ISR_PORT_LINK_STS_CHG,
 	.imr_port_link_sts_chg = RTL839X_IMR_PORT_LINK_STS_CHG,
@@ -154,36 +108,14 @@ const struct otto_dsa_cfg otto_dsa_839x_cfg = {
 	.vlan_port_tag_keep = RTL839X_VLAN_PORT_TAG_KEEP,
 	.vlan_port_pvid_set = otto_vlan_839x_port_pvid_set,
 	.vlan_set_egr_filter = otto_vlan_839x_set_egr_filter,
-	.l2_enable_bcast_flood = otto_l2_enable_bcast_flood,
-	.l2_enable_flood = otto_l2_enable_flood,
-	.l2_enable_learning = otto_l2_839x_enable_learning,
-	.l2_enable_mcast_flood = otto_l2_enable_mcast_flood,
-	.l2_fast_age = otto_l2_839x_fast_age,
-	.l2_read_cam = otto_l2_839x_read_cam,
-	.l2_read_entry_using_hash = otto_l2_839x_read_entry_using_hash,
-	.l2_read_mcast_pmask = otto_l2_839x_read_mcast_pmask,
-	.l2_set_uc_lm_act = otto_l2_839x_set_uc_lm_act,
-	.l2_write_cam = otto_l2_839x_write_cam,
-	.l2_write_entry_using_hash = otto_l2_839x_write_entry_using_hash,
-	.l2_write_mcast_pmask = otto_l2_839x_write_mcast_pmask,
+	.l2 = &otto_l2_839x_cfg,
+	.lag = &otto_lag_839x_cfg,
 	.mac = &otto_mac_839x_cfg,
 	.mirror = &otto_mirror_839x_cfg,
 	.pie = &otto_pie_839x_cfg,
 	.qos = &otto_qos_839x_cfg,
 	.stats = &otto_stats_839x_cfg,
+	.rma = &otto_rma_839x_cfg,
 	.stp = &otto_stp_839x_cfg,
-	.l2_port_new_salrn = otto_l2_839x_port_new_salrn,
 	.print_matrix = rtldsa_839x_print_matrix,
-	.trk_mbr_ctr = otto_lag_839x_trk_mbr_ctr,
-	.rma_bpdu_fld_pmask = RTL839X_RMA_BPDU_FLD_PMSK,
-	.spcl_trap_eapol_ctrl = RTL839X_SPCL_TRAP_EAPOL_CTRL,
-	.l2_hash_seed = otto_l2_839x_hash_seed,
-	.l2_hash_key = otto_l2_839x_hash_key,
-	.l2_learning_setup = otto_l2_839x_learning_setup,
-	.set_receive_management_action = rtl839x_set_receive_management_action,
-	.lag_set_distribution_algorithm = otto_lag_839x_set_distribution_algorithm,
-	.lag_set_port_members = otto_lag_83xx_set_port_members,
-	.lag_tx_uses_member_mask = true,
-	.lag_offload_l34 = true,
-	.lag_setup_algomask = otto_lag_83xx_setup_algomask,
 };
