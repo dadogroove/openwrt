@@ -177,6 +177,8 @@ platform_do_upgrade() {
 	comfast,cf-wa933-ubi|\
 	comfast,cf-wr632ax-ubi|\
 	comfast,cf-wr632ax-ubootmod|\
+	comfast,cf-wr633ax-ubi|\
+	comfast,cf-wr633ax-ubootmod|\
 	creatlentem,clt-r30b1-ubi|\
 	cudy,m3000-v1-ubootmod|\
 	cudy,m3000-v2-yt8821-ubootmod|\
@@ -222,10 +224,13 @@ platform_do_upgrade() {
 	tplink,tl-xdr6086|\
 	tplink,tl-xdr6088|\
 	tplink,tl-xtr8488|\
+	wavlink,wl-wn551x1b-ubi|\
+	wavlink,wl-wn551x1b-ubootmod|\
 	wavlink,wl-wnt100x3-ubootmod|\
 	xiaomi,mi-router-ax3000t-ubootmod|\
 	xiaomi,redmi-router-ax6000-ubootmod|\
 	xiaomi,mi-router-wr30u-ubootmod|\
+	zyxel,ex5512-t0-ubootmod|\
 	zyxel,ex5601-t0-ubootmod|\
 	zyxel,wx5600-t0-ubootmod)
 		fit_do_upgrade "$1"
@@ -255,7 +260,7 @@ platform_do_upgrade() {
 	smartrg,sdg-8733a|\
 	smartrg,sdg-8734|\
 	smartrg,sdg-9000|\
-	zbtlink,zbt-z8102ax-v2-emmc)
+    zbtlink,zbt-z8102ax-v2-emmc)
 		CI_KERNPART="kernel"
 		CI_ROOTPART="rootfs"
 		emmc_do_upgrade "$1"
@@ -322,6 +327,8 @@ platform_do_upgrade() {
 	kebidumei,ax3000-u22|\
 	totolink,x6000r|\
 	wavlink,wl-wn573hx3|\
+	wavlink,wl-wn586x3|\
+	wavlink,wl-wn586x3-no-hw|\
 	widelantech,wap430x|\
 	yuncore,ax835)
 		default_do_upgrade "$1"
@@ -443,6 +450,8 @@ platform_check_image() {
 	comfast,cf-wa933-ubi|\
 	comfast,cf-wr632ax-ubi|\
 	comfast,cf-wr632ax-ubootmod|\
+	comfast,cf-wr633ax-ubi|\
+	comfast,cf-wr633ax-ubootmod|\
 	creatlentem,clt-r30b1-ubi|\
 	cudy,m3000-v1-ubootmod|\
 	cudy,m3000-v2-yt8821-ubootmod|\
@@ -482,10 +491,13 @@ platform_check_image() {
 	tplink,tl-xdr6086|\
 	tplink,tl-xdr6088|\
 	tplink,tl-xtr8488|\
+	wavlink,wl-wn551x1b-ubi|\
+	wavlink,wl-wn551x1b-ubootmod|\
 	wavlink,wl-wnt100x3-ubootmod|\
 	xiaomi,mi-router-ax3000t-ubootmod|\
 	xiaomi,redmi-router-ax6000-ubootmod|\
 	xiaomi,mi-router-wr30u-ubootmod|\
+	zyxel,ex5512-t0-ubootmod|\
 	zyxel,ex5601-t0-ubootmod)
 		fit_check_image "$1"
 		return $?
@@ -560,7 +572,7 @@ platform_copy_config() {
 	smartrg,sdg-8734|\
 	smartrg,sdg-9000|\
 	ubnt,unifi-6-plus|\
-	zbtlink,zbt-z8102ax-v2-emmc)
+    zbtlink,zbt-z8102ax-v2-emmc)
 		emmc_copy_config
 		;;
 	esac
