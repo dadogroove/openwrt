@@ -93,6 +93,7 @@ struct otto_dsa_port {
 	bool vlan_filtering:1;
 	u16 unaware_vid;	/* Reserved VID the port is a member of, or 0 */
 	bool host_uc_flood;	/* protected by uc_lm_lock */
+	bool uc_copy;		/* protected by uc_lm_lock, shares a VLAN with a foreign port */
 	/* Compared only: DSA frees its bridge before the driver hears of the leave */
 	const struct net_device *bridge_dev;
 	unsigned long rate_police_egress;
@@ -197,6 +198,7 @@ enum pie_phase {
  */
 struct pie_rule {
 	int id;
+	u8 n_rows;		/* 2 for a pair of rows, else the rule is a single row */
 	enum pie_phase phase;	/* Phase in which this template is applied */
 	int packet_cntr;	/* ID of a packet counter assigned to this rule */
 	int octet_cntr;		/* ID of a byte counter assigned to this rule */
@@ -204,7 +206,6 @@ struct pie_rule {
 	u64 last_octet_cnt;
 
 	/* The following are requirements for the pie template */
-	bool is_egress;
 	bool is_ipv6;		/* This is a rule with IPv6 fields */
 
 	/* Fixed fields that are always matched against on RTL8380 */
@@ -286,7 +287,7 @@ struct pie_rule {
 	u16 tos_proto;		/* IPv4: TOS + Protocol fields, IPv6: Traffic class + next header */
 	u16 sport;		/* TCP/UDP source port */
 	u16 dport;		/* TCP/UDP destination port */
-	u16 icmp_igmp;
+	u16 icmp_igmp;		/* ICMP or IGMP type in bits 15:8, code in 7:0 */
 	u16 tcp_info;
 	u16 dsap_ssap;		/* Destination / Source Service Access Point bytes (802.3) */
 
@@ -452,7 +453,10 @@ struct otto_dsa_priv {
 	u64 mc_lag_del[MAX_MC_GROUPS];
 	struct rhashtable tc_ht;
 	bool tc_initialized;
+	struct dentry *tc_debugfs;
 	struct mutex tc_flow_lock;	/* Serializes tc flower add/del/stats */
+	struct list_head tc_flows;	/* flower rules with a PIE entry, under tc_flow_lock */
+	struct rtl83xx_flow **tc_rows;	/* the one in each PIE entry for tc, under tc_flow_lock */
 	DECLARE_BITMAP(pie_use_bm, MAX_PIE_ENTRIES);
 	DECLARE_BITMAP(octet_cntr_use_bm, MAX_COUNTERS);
 	DECLARE_BITMAP(packet_cntr_use_bm, MAX_COUNTERS * 2);
@@ -469,6 +473,7 @@ struct otto_dsa_priv {
 	struct mutex counters_lock;
 
 	struct notifier_block vlan_mac_nb;
+	struct notifier_block vlan_obj_nb;
 	struct delayed_work vlan_mac_work;
 	u8 vlan_mac_retry_shift;
 
@@ -493,6 +498,8 @@ struct fdb_update_work {
 	u64 macs[];
 };
 
+void otto_dsa_fdb_port_changed(struct otto_dsa_priv *priv, int old_port);
+void otto_dsa_lag_member_removed(struct otto_dsa_priv *priv, int port);
 int otto_dsa_fast_age(struct otto_dsa_priv *priv, int port, int vid);
 void rtldsa_port_fast_age(struct dsa_switch *ds, int port);
 int otto_dsa_port_from_netdev(const struct net_device *dev, struct otto_dsa_priv *priv);
